@@ -77,6 +77,69 @@
                 </div>
             </section>
 
+            <section id="aco-params" hidden>
+                <h2>Параметры ACO</h2>
+
+                <div class="param-row">
+                    <label for="aco-alpha" title="Влияние феромона при выборе следующей вершины. При α=0 муравьи игнорируют феромон (только эвристика).">
+                        α (вес феромона)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="aco-alpha" min="0" max="3" step="0.1" value="1.0">
+                        <span class="param-value" id="aco-alpha-val">1.0</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="aco-beta" title="Влияние эвристики η=1/w. При β=0 муравьи игнорируют веса рёбер (только феромон).">
+                        β (вес эвристики)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="aco-beta" min="0" max="6" step="0.5" value="3.0">
+                        <span class="param-value" id="aco-beta-val">3.0</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="aco-rho" title="Доля феромона, испаряющаяся за итерацию. ρ=0 — феромон не теряется, ρ→1 — почти полное забывание.">
+                        ρ (испарение)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="aco-rho" min="0" max="0.9" step="0.05" value="0.10">
+                        <span class="param-value" id="aco-rho-val">0.10</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="aco-n-ants" title="Сколько муравьёв строят путь в каждой итерации.">
+                        N муравьёв
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="aco-n-ants" min="5" max="60" step="5" value="30">
+                        <span class="param-value" id="aco-n-ants-val">30</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="aco-n-iter" title="Сколько итераций алгоритма будет выполнено.">
+                        N итераций
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="aco-n-iter" min="10" max="100" step="10" value="50">
+                        <span class="param-value" id="aco-n-iter-val">50</span>
+                    </div>
+                </div>
+
+                <label class="param-checkbox" title="Дополнительное усиление глобально-лучшего пути каждую итерацию (ускоряет сходимость).">
+                    <input type="checkbox" id="aco-elitist" checked>
+                    Элитизм
+                </label>
+
+                <div class="button-row">
+                    <button id="aco-reset-btn" class="small">↺ К дефолтам</button>
+                </div>
+            </section>
+
             <section>
                 <h2>Анимация</h2>
                 <label>

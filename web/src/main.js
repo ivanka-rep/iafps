@@ -51,6 +51,16 @@ async function init() {
         deleteBtn:    document.getElementById("delete-btn"),
         editHint:     document.getElementById("edit-hint"),
         graphContainer: document.getElementById("graph-container"),
+
+        // ACO param controls
+        acoParamsSection: document.getElementById("aco-params"),
+        acoAlpha:    document.getElementById("aco-alpha"),
+        acoBeta:     document.getElementById("aco-beta"),
+        acoRho:      document.getElementById("aco-rho"),
+        acoNAnts:    document.getElementById("aco-n-ants"),
+        acoNIter:    document.getElementById("aco-n-iter"),
+        acoElitist:  document.getElementById("aco-elitist"),
+        acoResetBtn: document.getElementById("aco-reset-btn"),
     };
 
     try {
@@ -91,7 +101,73 @@ async function init() {
     els.addEdgeBtn.addEventListener("click",  () => setEditorMode("add-edge"));
     els.deleteBtn.addEventListener("click",   () => setEditorMode("delete"));
 
+    setupACOParamSliders();
+    els.algorithmSelect.addEventListener("change", updateAlgoVisibility);
+    updateAlgoVisibility();
+
     switchGraph(graphs[0].id);
+}
+
+// ---- ACO parameter controls ----
+
+const ACO_DEFAULTS = {
+    alpha: 1.0,
+    beta: 3.0,
+    rho: 0.10,
+    n_ants: 30,
+    n_iterations: 50,
+    elitist: true,
+};
+
+// [slider element key, display element id, decimals to show]
+const ACO_SLIDERS = [
+    ["acoAlpha",  "aco-alpha-val",  1],
+    ["acoBeta",   "aco-beta-val",   1],
+    ["acoRho",    "aco-rho-val",    2],
+    ["acoNAnts",  "aco-n-ants-val", 0],
+    ["acoNIter",  "aco-n-iter-val", 0],
+];
+
+function setupACOParamSliders() {
+    for (const [elKey, valId, decimals] of ACO_SLIDERS) {
+        const slider = els[elKey];
+        const valEl = document.getElementById(valId);
+        const update = () => {
+            const v = parseFloat(slider.value);
+            valEl.textContent = decimals === 0 ? String(Math.round(v)) : v.toFixed(decimals);
+        };
+        slider.addEventListener("input", update);
+        update();
+    }
+    els.acoResetBtn.addEventListener("click", resetACOParams);
+}
+
+function resetACOParams() {
+    els.acoAlpha.value   = ACO_DEFAULTS.alpha;
+    els.acoBeta.value    = ACO_DEFAULTS.beta;
+    els.acoRho.value     = ACO_DEFAULTS.rho;
+    els.acoNAnts.value   = ACO_DEFAULTS.n_ants;
+    els.acoNIter.value   = ACO_DEFAULTS.n_iterations;
+    els.acoElitist.checked = ACO_DEFAULTS.elitist;
+    for (const [elKey] of ACO_SLIDERS) {
+        els[elKey].dispatchEvent(new Event("input"));
+    }
+}
+
+function getACOConfig() {
+    return {
+        alpha:        parseFloat(els.acoAlpha.value),
+        beta:         parseFloat(els.acoBeta.value),
+        rho:          parseFloat(els.acoRho.value),
+        n_ants:       parseInt(els.acoNAnts.value, 10),
+        n_iterations: parseInt(els.acoNIter.value, 10),
+        elitist:      els.acoElitist.checked,
+    };
+}
+
+function updateAlgoVisibility() {
+    const algo = els.algorithmSelect.value;
+    els.acoParamsSection.hidden = algo !== "aco";
 }
 
 // ---- graph selection / rendering ----
@@ -260,8 +336,10 @@ function runInstant() {
         return;
     }
 
+    const algoConfig = algoKey === "aco" ? getACOConfig() : undefined;
+
     const t0 = performance.now();
-    const result = impl.run(currentGraph, source, target);
+    const result = impl.run(currentGraph, source, target, algoConfig);
     const elapsedMs = performance.now() - t0;
 
     renderResult(result, algoKey, source, target, elapsedMs, /*animated*/ false);
@@ -283,8 +361,10 @@ function runAnimated() {
         return;
     }
 
+    const algoConfig = algoKey === "aco" ? getACOConfig() : undefined;
+
     const t0 = performance.now();
-    const result = impl.traced(currentGraph, source, target);
+    const result = impl.traced(currentGraph, source, target, algoConfig);
     const elapsedMs = performance.now() - t0;
 
     els.animStatus.textContent = `Шагов в трассе: ${result.trace.length}`;
@@ -371,12 +451,20 @@ function renderResult(result, algoKey, source, target, elapsedMs, animated) {
 
     const hops = result.path.length - 1;
     const modeLabel = animated ? " (анимация)" : "";
-    els.resultText.textContent =
-        `Алгоритм:    ${algoKey}${modeLabel}\n` +
+    let text = `Алгоритм:    ${algoKey}${modeLabel}\n`;
+    if (algoKey === "aco") {
+        const c = getACOConfig();
+        text +=
+            `Параметры:   α=${c.alpha}, β=${c.beta}, ρ=${c.rho.toFixed(2)}, ` +
+            `${c.n_ants} ants × ${c.n_iterations} iter` +
+            (c.elitist ? ", элитизм" : "") + "\n";
+    }
+    text +=
         `Длина пути:  ${formatDistance(result.distance)}\n` +
         `Число рёбер: ${hops}\n` +
         `Время:       ${elapsedMs.toFixed(3)} мс\n` +
         `\nПуть:\n  ${result.path.join(" → ")}`;
+    els.resultText.textContent = text;
 }
 
 function formatDistance(d) {
