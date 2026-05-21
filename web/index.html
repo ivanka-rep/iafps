@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IAFPS — Метаэвристики для кратчайшего пути</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="https://unpkg.com/cytoscape@3.30.0/dist/cytoscape.min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>IAFPS — Метаэвристические алгоритмы поиска кратчайшего пути</h1>
+        <p class="subtitle">Демо · Andronik Ivan &amp; Ascarov Denis · TI-232 F/R · TUM 2025</p>
+    </header>
+
+    <main>
+        <aside class="controls">
+            <section>
+                <h2>Граф</h2>
+                <label>
+                    Тестовый граф:
+                    <select id="graph-select"></select>
+                </label>
+                <p class="meta" id="graph-meta">—</p>
+            </section>
+
+            <section>
+                <h2>Маршрут</h2>
+                <label>
+                    Старт:
+                    <select id="source-select"></select>
+                </label>
+                <label>
+                    Финиш:
+                    <select id="target-select"></select>
+                </label>
+            </section>
+
+            <section>
+                <h2>Алгоритм</h2>
+                <label>
+                    <select id="algorithm-select">
+                        <option value="dijkstra">Dijkstra (baseline)</option>
+                        <option value="aco" disabled>ACO — скоро</option>
+                        <option value="ga" disabled>GA — скоро</option>
+                        <option value="pso" disabled>PSO — скоро</option>
+                    </select>
+                </label>
+                <div class="button-row">
+                    <button id="run-btn" class="primary">▶ Запустить</button>
+                    <button id="reset-btn">Сбросить</button>
+                </div>
+            </section>
+
+            <section>
+                <h3>Результат</h3>
+                <pre id="result-text">—</pre>
+            </section>
+        </aside>
+
+        <section id="graph-container"></section>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>
