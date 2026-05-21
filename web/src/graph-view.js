@@ -101,6 +101,22 @@ const STYLE = [
         },
     },
     {
+        selector: ".target-anim",
+        style: {
+            "border-width": 3,
+            "border-color": "#b9770e",
+        },
+    },
+    {
+        selector: ".ant-trail",
+        style: {
+            "line-color": "#f1c40f",
+            "width": 5,
+            "transition-property": "line-color, width",
+            "transition-duration": "100ms",
+        },
+    },
+    {
         selector: ".relaxed",
         style: {
             "line-color": "#f5b041",

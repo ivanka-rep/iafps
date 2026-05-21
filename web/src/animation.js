@@ -111,31 +111,82 @@ function tick() {
 
 function applyStep(cy, step) {
     switch (step.type) {
+        // ---- common ----
         case "init":
-            // mark the source so the user can spot the starting point
-            cy.getElementById(step.node).addClass("source-anim");
+            if (step.node) cy.getElementById(step.node).addClass("source-anim");
+            if (step.source) cy.getElementById(step.source).addClass("source-anim");
+            if (step.target) cy.getElementById(step.target).addClass("target-anim");
             break;
 
+        case "done":
+            cy.nodes(".current").removeClass("current").addClass("visited");
+            cy.elements().removeClass("ant-trail");
+            // Reset inline edge styles set by pheromone visualization so the
+            // final .path overlay can apply cleanly.
+            cy.edges().forEach((e) => e.removeStyle());
+            break;
+
+        // ---- Dijkstra ----
         case "visit":
-            // current node becomes "visited"; previous current loses focus
             cy.nodes(".current").removeClass("current").addClass("visited");
             cy.getElementById(step.node).addClass("current");
             break;
 
         case "relax": {
-            // flash the edge briefly to indicate distance update
             const eA = cy.getElementById(`${step.from_node}-${step.to_node}`);
             const eB = cy.getElementById(`${step.to_node}-${step.from_node}`);
             const edges = eA.length ? eA : eB;
             edges.addClass("relaxed");
-            // also gently fade older relaxations
             setTimeout(() => edges.removeClass("relaxed"), 250 / state.speed);
             break;
         }
 
-        case "done":
-            cy.nodes(".current").removeClass("current").addClass("visited");
+        // ---- ACO ----
+        case "iteration_start":
+            // No visual; the status label tracks iteration count.
             break;
+
+        case "ant_path": {
+            // Flash the iteration-best ant trail briefly.
+            cy.elements(".ant-trail").removeClass("ant-trail");
+            const edges = [];
+            for (let i = 0; i < step.path.length - 1; i++) {
+                const u = step.path[i];
+                const v = step.path[i + 1];
+                const eA = cy.getElementById(`${u}-${v}`);
+                const eB = cy.getElementById(`${v}-${u}`);
+                const e = eA.length ? eA : eB;
+                if (e.length) edges.push(e);
+            }
+            edges.forEach((e) => e.addClass("ant-trail"));
+            setTimeout(() => {
+                edges.forEach((e) => e.removeClass("ant-trail"));
+            }, 350 / state.speed);
+            break;
+        }
+
+        case "best_updated":
+            // No bespoke visual yet — could pulse the new best path later.
+            break;
+
+        case "iteration_end": {
+            // Update edge widths and colors to reflect pheromone concentration.
+            // The visualization is normalized by the iteration's maximum.
+            const taus = step.pheromones.map((p) => p.tau);
+            const maxTau = Math.max(...taus, 1e-9);
+            for (const p of step.pheromones) {
+                const norm = Math.min(1, p.tau / maxTau);
+                const eA = cy.getElementById(`${p.from_node}-${p.to_node}`);
+                const eB = cy.getElementById(`${p.to_node}-${p.from_node}`);
+                const edge = eA.length ? eA : eB;
+                if (edge.length === 0) continue;
+                edge.style({
+                    "width": 1 + norm * 6,
+                    "line-color": pheromoneColor(norm),
+                });
+            }
+            break;
+        }
 
         default:
             // unknown step type — ignore silently so future algorithms can extend
@@ -143,8 +194,17 @@ function applyStep(cy, step) {
     }
 }
 
+function pheromoneColor(t) {
+    // Map normalized pheromone level [0,1] to a purple→orange gradient.
+    const r = Math.round(155 + (245 - 155) * t);
+    const g = Math.round( 89 + (176 -  89) * t);
+    const b = Math.round(182 + ( 65 - 182) * t);
+    return `rgb(${r}, ${g}, ${b})`;
+}
+
 function resetClasses(cy) {
-    cy.elements().removeClass("visited current relaxed source-anim");
+    cy.elements().removeClass("visited current relaxed source-anim target-anim ant-trail");
+    cy.edges().forEach((e) => e.removeStyle());
 }
 
 function clampSpeed(s) {
