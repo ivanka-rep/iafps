@@ -116,6 +116,22 @@ main {
     background: #2980b9;
 }
 
+.controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.controls input[type="range"] {
+    width: 100%;
+    margin-top: 0.25rem;
+}
+
+#speed-display {
+    float: right;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
 .meta {
     margin: 0.25rem 0 0 0;
     font-size: 0.8rem;

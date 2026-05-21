@@ -48,8 +48,21 @@
                 </label>
                 <div class="button-row">
                     <button id="run-btn" class="primary">▶ Запустить</button>
-                    <button id="reset-btn">Сбросить</button>
+                    <button id="animate-btn">▶ Анимация</button>
                 </div>
+                <div class="button-row">
+                    <button id="pause-btn" disabled>⏸ Пауза</button>
+                    <button id="reset-btn">⏹ Сброс</button>
+                </div>
+            </section>
+
+            <section>
+                <h2>Анимация</h2>
+                <label>
+                    Скорость: <span id="speed-display">1×</span>
+                    <input type="range" id="speed-slider" min="0.25" max="4" step="0.25" value="1">
+                </label>
+                <p class="meta" id="anim-status">—</p>
             </section>
 
             <section>

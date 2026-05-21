@@ -6,7 +6,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from iafps.dijkstra import INF, dijkstra, shortest_path
+from iafps.dijkstra import (
+    INF,
+    dijkstra,
+    dijkstra_traced,
+    shortest_path,
+    shortest_path_traced,
+)
 from iafps.graph import Graph
 from iafps.graphs import grid_graph, random_sparse
 
@@ -77,6 +83,46 @@ def test_dist_matches_path_sum():
     assert abs(summed - dist) < 1e-9, (summed, dist)
 
 
+def test_traced_shape():
+    """Trace begins with init, ends with done, and produces the correct result."""
+    g = Graph(
+        nodes=["A", "B", "C"],
+        edges=[("A", "B", 5.0), ("B", "C", 3.0), ("A", "C", 10.0)],
+    )
+    dist, path, trace = shortest_path_traced(g, "A", "C")
+    assert dist == 8.0
+    assert path == ["A", "B", "C"]
+
+    assert trace[0] == {"type": "init", "node": "A"}, trace[0]
+    assert trace[-1] == {"type": "done"}, trace[-1]
+    types = [step["type"] for step in trace]
+    assert "visit" in types
+    assert "relax" in types
+
+
+def test_traced_visit_distances_match():
+    """Each `visit` step reports the final shortest distance to that node."""
+    g = random_sparse(15, 25, seed=11)
+    dist, _, trace = dijkstra_traced(g, "0")
+    for step in trace:
+        if step["type"] == "visit":
+            assert step["distance"] == dist[step["node"]], step
+
+
+def test_traced_relax_implies_dist_decrease():
+    """Every relax step records a strictly better distance than what was there."""
+    g = random_sparse(15, 25, seed=12)
+    _, _, trace = dijkstra_traced(g, "0")
+    seen_best: dict[str, float] = {}
+    for step in trace:
+        if step["type"] == "relax":
+            v = step["to_node"]
+            new_d = step["new_distance"]
+            prior = seen_best.get(v, INF)
+            assert new_d < prior, (step, prior)
+            seen_best[v] = new_d
+
+
 def _run_all():
     test_triangle()
     test_single_node()
@@ -85,6 +131,9 @@ def _run_all():
     test_grid_unit_weights()
     test_random_sparse_connected()
     test_dist_matches_path_sum()
+    test_traced_shape()
+    test_traced_visit_distances_match()
+    test_traced_relax_implies_dist_decrease()
     print("All Dijkstra tests passed.")
 
 

@@ -75,6 +75,40 @@ const STYLE = [
             "height": 38,
         },
     },
+
+    // ---- animation classes (used by animation.js) ----
+    {
+        selector: ".visited",
+        style: {
+            "background-color": "#aed6f1",
+            "border-color": "#5dade2",
+        },
+    },
+    {
+        selector: ".current",
+        style: {
+            "background-color": "#f4d03f",
+            "border-color": "#b7950b",
+            "width": 36,
+            "height": 36,
+        },
+    },
+    {
+        selector: ".source-anim",
+        style: {
+            "border-width": 3,
+            "border-color": "#1e8449",
+        },
+    },
+    {
+        selector: ".relaxed",
+        style: {
+            "line-color": "#f5b041",
+            "width": 4,
+            "transition-property": "line-color, width",
+            "transition-duration": "150ms",
+        },
+    },
 ];
 
 /**
@@ -156,7 +190,14 @@ export function highlightPath(path, source, target) {
 
 export function clearHighlight() {
     if (!cy) return;
-    cy.elements().removeClass("path path-node source target");
+    cy.elements().removeClass(
+        "path path-node source target visited current relaxed source-anim"
+    );
+}
+
+/** Access the underlying cytoscape instance (e.g. for animation). */
+export function getCy() {
+    return cy;
 }
 
 function formatWeight(w) {

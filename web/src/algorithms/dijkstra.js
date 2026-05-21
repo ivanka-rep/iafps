@@ -1,5 +1,12 @@
 // Dijkstra's algorithm — JS port of algorithms-py/iafps/dijkstra.py.
 // Operates on the same graph JSON shape used by the Python module.
+//
+// Trace step shapes (identical to the Python side, so a trace from either
+// language can be replayed by the same JS animation player):
+//   { type: "init",  node: "S" }
+//   { type: "visit", node: "U", distance: 7 }
+//   { type: "relax", from_node: "U", to_node: "V", new_distance: 12 }
+//   { type: "done" }
 
 export const INF = Infinity;
 
@@ -92,4 +99,73 @@ export function shortestPath(graph, source, target) {
         return { distance: INF, path: null };
     }
     return { distance: dist.get(target), path: reconstructPath(prev, target) };
+}
+
+/**
+ * Single-source shortest paths with a step trace.
+ * @returns {{dist: Map<string,number>, prev: Map<string,string|null>, trace: object[]}}
+ */
+export function dijkstraTraced(graph, source) {
+    const nodeIds = graph.nodes.map(n => n.id);
+    if (!nodeIds.includes(source)) {
+        throw new Error(`source ${JSON.stringify(source)} is not a node in the graph`);
+    }
+    const adj = buildAdjacency(graph);
+
+    const dist = new Map();
+    const prev = new Map();
+    for (const id of nodeIds) {
+        dist.set(id, INF);
+        prev.set(id, null);
+    }
+    dist.set(source, 0);
+
+    const trace = [{ type: "init", node: source }];
+    const visited = new Set();
+
+    while (visited.size < nodeIds.length) {
+        let u = null;
+        let best = INF;
+        for (const id of nodeIds) {
+            if (!visited.has(id) && dist.get(id) < best) {
+                best = dist.get(id);
+                u = id;
+            }
+        }
+        if (u === null) break;
+        visited.add(u);
+        trace.push({ type: "visit", node: u, distance: dist.get(u) });
+        for (const [v, w] of adj.get(u)) {
+            const nd = dist.get(u) + w;
+            if (nd < dist.get(v)) {
+                dist.set(v, nd);
+                prev.set(v, u);
+                trace.push({
+                    type: "relax",
+                    from_node: u,
+                    to_node: v,
+                    new_distance: nd,
+                });
+            }
+        }
+    }
+    trace.push({ type: "done" });
+
+    return { dist, prev, trace };
+}
+
+/**
+ * Shortest path between two nodes, plus the step trace.
+ * @returns {{distance: number, path: string[]|null, trace: object[]}}
+ */
+export function shortestPathTraced(graph, source, target) {
+    const { dist, prev, trace } = dijkstraTraced(graph, source);
+    if (dist.get(target) === INF) {
+        return { distance: INF, path: null, trace };
+    }
+    return {
+        distance: dist.get(target),
+        path: reconstructPath(prev, target),
+        trace,
+    };
 }
