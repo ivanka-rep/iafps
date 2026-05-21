@@ -121,6 +121,20 @@ main {
     cursor: not-allowed;
 }
 
+.controls button.active {
+    background: #8e44ad;
+    color: #fff;
+    border-color: #6c3483;
+}
+
+.controls button.active:hover {
+    background: #7d3c98;
+}
+
+#graph-container.mode-add-node { cursor: crosshair; }
+#graph-container.mode-add-edge { cursor: pointer; }
+#graph-container.mode-delete   { cursor: not-allowed; }
+
 .controls input[type="range"] {
     width: 100%;
     margin-top: 0.25rem;

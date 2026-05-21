@@ -109,6 +109,16 @@ const STYLE = [
             "transition-duration": "150ms",
         },
     },
+
+    // ---- editor classes ----
+    {
+        selector: ".pending-source",
+        style: {
+            "background-color": "#9b59b6",
+            "border-color": "#6c3483",
+            "border-width": 3,
+        },
+    },
 ];
 
 /**
@@ -157,6 +167,19 @@ export function renderGraph(graph) {
             ? { name: "preset", fit: true, padding: 30 }
             : { name: "cose", animate: false, fit: true, padding: 30 },
         wheelSensitivity: 0.2,
+    });
+
+    // After layout settles, persist positions back into the graph object so
+    // subsequent edits and round-trips through save/load preserve them.
+    cy.one("layoutstop", () => {
+        for (const cyNode of cy.nodes()) {
+            const node = graph.nodes.find((n) => n.id === cyNode.id());
+            if (node) {
+                const pos = cyNode.position();
+                node.x = pos.x;
+                node.y = pos.y;
+            }
+        }
     });
 
     return cy;

@@ -22,6 +22,27 @@
                     <select id="graph-select"></select>
                 </label>
                 <p class="meta" id="graph-meta">—</p>
+                <div class="button-row">
+                    <button id="new-btn" title="Создать новый пустой граф">📄 Новый</button>
+                    <button id="save-btn" title="Скачать текущий граф как JSON">💾 Сохранить</button>
+                </div>
+                <div class="button-row">
+                    <button id="load-btn" title="Загрузить граф из JSON-файла">📂 Загрузить</button>
+                    <input type="file" id="file-input" accept=".json,application/json" hidden>
+                </div>
+            </section>
+
+            <section>
+                <h2>Редактор</h2>
+                <div class="button-row">
+                    <button id="view-btn" class="active" title="Обычный режим — никаких действий по клику">👆 Вид</button>
+                    <button id="add-node-btn" title="Клик по пустому месту — новая вершина">＋ Вершина</button>
+                </div>
+                <div class="button-row">
+                    <button id="add-edge-btn" title="Клик по двум вершинам — новое ребро">→ Ребро</button>
+                    <button id="delete-btn" title="Клик по элементу — удалить">🗑 Удалить</button>
+                </div>
+                <p class="meta" id="edit-hint">Дважды кликни по ребру — изменить вес</p>
             </section>
 
             <section>

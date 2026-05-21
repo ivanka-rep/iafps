@@ -4,6 +4,7 @@ import { loadGraphs } from "./graph-loader.js";
 import { renderGraph, highlightPath, clearHighlight, getCy } from "./graph-view.js";
 import { shortestPath, shortestPathTraced } from "./algorithms/dijkstra.js";
 import * as anim from "./animation.js";
+import * as editor from "./graph-editor.js";
 
 // Algorithm registry. Each entry exposes both an instant runner and (optionally)
 // a traced runner used by the animation player.
@@ -33,6 +34,18 @@ async function init() {
         resultText:      document.getElementById("result-text"),
         graphMeta:       document.getElementById("graph-meta"),
         animStatus:      document.getElementById("anim-status"),
+
+        // editor / file controls
+        newBtn:       document.getElementById("new-btn"),
+        saveBtn:      document.getElementById("save-btn"),
+        loadBtn:      document.getElementById("load-btn"),
+        fileInput:    document.getElementById("file-input"),
+        viewBtn:      document.getElementById("view-btn"),
+        addNodeBtn:   document.getElementById("add-node-btn"),
+        addEdgeBtn:   document.getElementById("add-edge-btn"),
+        deleteBtn:    document.getElementById("delete-btn"),
+        editHint:     document.getElementById("edit-hint"),
+        graphContainer: document.getElementById("graph-container"),
     };
 
     try {
@@ -49,10 +62,7 @@ async function init() {
     }
 
     for (const g of graphs) {
-        const opt = document.createElement("option");
-        opt.value = g.id;
-        opt.textContent = g.display_name || g.id;
-        els.graphSelect.appendChild(opt);
+        addGraphOption(g);
     }
 
     els.graphSelect.addEventListener("change", () => switchGraph(els.graphSelect.value));
@@ -66,15 +76,46 @@ async function init() {
         anim.setSpeed(s);
     });
 
+    els.newBtn.addEventListener("click", newEmptyGraph);
+    els.saveBtn.addEventListener("click", saveCurrentGraph);
+    els.loadBtn.addEventListener("click", () => els.fileInput.click());
+    els.fileInput.addEventListener("change", onFileSelected);
+
+    els.viewBtn.addEventListener("click",     () => setEditorMode("view"));
+    els.addNodeBtn.addEventListener("click",  () => setEditorMode("add-node"));
+    els.addEdgeBtn.addEventListener("click",  () => setEditorMode("add-edge"));
+    els.deleteBtn.addEventListener("click",   () => setEditorMode("delete"));
+
     switchGraph(graphs[0].id);
 }
+
+// ---- graph selection / rendering ----
 
 function switchGraph(graphId) {
     currentGraph = graphs.find(g => g.id === graphId);
     if (!currentGraph) return;
 
     anim.stop();
+    editor.detach();
     renderGraph(currentGraph);
+    editor.attach(getCy(), currentGraph, onGraphMutated);
+    setEditorMode("view");
+
+    refreshSourceTargetDropdowns(/*keepSelection*/ false);
+    refreshMeta();
+    els.resultText.textContent = "—";
+    els.animStatus.textContent = "—";
+    setPauseEnabled(false);
+}
+
+function onGraphMutated() {
+    refreshSourceTargetDropdowns(/*keepSelection*/ true);
+    refreshMeta();
+}
+
+function refreshSourceTargetDropdowns(keepSelection) {
+    const prevSource = keepSelection ? els.sourceSelect.value : null;
+    const prevTarget = keepSelection ? els.targetSelect.value : null;
 
     els.sourceSelect.innerHTML = "";
     els.targetSelect.innerHTML = "";
@@ -82,21 +123,125 @@ function switchGraph(graphId) {
         els.sourceSelect.appendChild(new Option(node.id, node.id));
         els.targetSelect.appendChild(new Option(node.id, node.id));
     }
-    els.sourceSelect.value = currentGraph.source || currentGraph.nodes[0].id;
-    els.targetSelect.value = currentGraph.target || currentGraph.nodes[currentGraph.nodes.length - 1].id;
 
+    const ids = currentGraph.nodes.map(n => n.id);
+    const fallbackSource = currentGraph.source || ids[0] || "";
+    const fallbackTarget = currentGraph.target || ids[ids.length - 1] || "";
+
+    els.sourceSelect.value = ids.includes(prevSource) ? prevSource : fallbackSource;
+    els.targetSelect.value = ids.includes(prevTarget) ? prevTarget : fallbackTarget;
+}
+
+function refreshMeta() {
     const nNodes = currentGraph.nodes.length;
     const nEdges = currentGraph.edges.length;
     const dirLabel = currentGraph.directed ? "ориентированный" : "неориентированный";
     els.graphMeta.textContent = `${nNodes} вершин · ${nEdges} рёбер · ${dirLabel}`;
-
-    els.resultText.textContent = "—";
-    els.animStatus.textContent = "—";
-    setPauseEnabled(false);
 }
 
-function runInstant() {
+function addGraphOption(g) {
+    const opt = document.createElement("option");
+    opt.value = g.id;
+    opt.textContent = g.display_name || g.id;
+    els.graphSelect.appendChild(opt);
+}
+
+// ---- editor controls ----
+
+function setEditorMode(mode) {
+    editor.setMode(mode);
+
+    els.viewBtn.classList.toggle("active",     mode === "view");
+    els.addNodeBtn.classList.toggle("active",  mode === "add-node");
+    els.addEdgeBtn.classList.toggle("active",  mode === "add-edge");
+    els.deleteBtn.classList.toggle("active",   mode === "delete");
+
+    els.graphContainer.classList.remove(
+        "mode-add-node", "mode-add-edge", "mode-delete"
+    );
+    if (mode !== "view") els.graphContainer.classList.add(`mode-${mode}`);
+
+    const hints = {
+        "view":     "Дважды кликни по ребру — изменить вес",
+        "add-node": "Клик по пустому месту — добавить вершину",
+        "add-edge": "Кликни две вершины подряд — соединить ребром",
+        "delete":   "Кликни по элементу — удалить (рёбра удаляются вместе с вершиной)",
+    };
+    els.editHint.textContent = hints[mode];
+}
+
+// ---- file actions ----
+
+function newEmptyGraph() {
+    // Unique id like custom, custom-2, custom-3, ...
+    let id = "custom";
+    let n = 1;
+    while (graphs.some(g => g.id === id)) {
+        n += 1;
+        id = `custom-${n}`;
+    }
+    const g = editor.makeEmptyGraph(id, `Пустой граф (${id})`);
+    graphs.push(g);
+    addGraphOption(g);
+    els.graphSelect.value = g.id;
+    switchGraph(g.id);
+    setEditorMode("add-node");
+}
+
+function saveCurrentGraph() {
     if (!currentGraph) return;
+    const json = editor.exportGraphJSON(currentGraph, getCy());
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${currentGraph.id || "graph"}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function onFileSelected() {
+    const file = els.fileInput.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const g = editor.importGraphJSON(e.target.result);
+            // Ensure id is unique within the dropdown
+            const baseId = g.id || "loaded";
+            let id = baseId;
+            let n = 1;
+            while (graphs.some(x => x.id === id)) {
+                n += 1;
+                id = `${baseId}-${n}`;
+            }
+            g.id = id;
+            if (!g.display_name) g.display_name = `Загружено (${id})`;
+
+            graphs.push(g);
+            addGraphOption(g);
+            els.graphSelect.value = g.id;
+            switchGraph(g.id);
+        } catch (err) {
+            alert(`Не удалось загрузить файл: ${err.message}`);
+            console.error(err);
+        }
+    };
+    reader.onerror = () => alert("Не удалось прочитать файл.");
+    reader.readAsText(file);
+
+    // reset value so the same file can be picked again later
+    els.fileInput.value = "";
+}
+
+// ---- algorithm runners ----
+
+function runInstant() {
+    if (!hasRunnableGraph()) return;
+    setEditorMode("view");
     anim.stop();
     clearHighlight();
 
@@ -118,7 +263,8 @@ function runInstant() {
 }
 
 function runAnimated() {
-    if (!currentGraph) return;
+    if (!hasRunnableGraph()) return;
+    setEditorMode("view");
     anim.stop();
     clearHighlight();
 
@@ -153,6 +299,18 @@ function runAnimated() {
             renderResult(result, algoKey, source, target, elapsedMs, /*animated*/ true);
         },
     });
+}
+
+function hasRunnableGraph() {
+    if (!currentGraph || currentGraph.nodes.length === 0) {
+        els.resultText.textContent = "Граф пустой — сначала добавь вершины и рёбра.";
+        return false;
+    }
+    if (!els.sourceSelect.value || !els.targetSelect.value) {
+        els.resultText.textContent = "Выбери стартовую и конечную вершины.";
+        return false;
+    }
+    return true;
 }
 
 function togglePause() {
