@@ -201,6 +201,109 @@ main {
     border-radius: 4px;
 }
 
+/* ---- right (analytics) sidebar ---- */
+
+.right-sidebar {
+    width: 320px;
+    flex-shrink: 0;
+    background: #f4f6f8;
+    border-left: 1px solid #e0e3e7;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.25s ease;
+}
+
+.right-sidebar.collapsed {
+    width: 40px;
+}
+
+.right-sidebar-header {
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid #e0e3e7;
+    background: #fff;
+    flex-shrink: 0;
+}
+
+#right-sidebar-toggle {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #c4cad1;
+    background: #fff;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    line-height: 1;
+    color: #5a6470;
+    flex-shrink: 0;
+}
+
+#right-sidebar-toggle:hover {
+    background: #eef2f5;
+}
+
+.right-sidebar-title {
+    margin: 0 0 0 0.6rem;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7785;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.right-sidebar.collapsed .right-sidebar-title {
+    display: none;
+}
+
+.right-sidebar-content {
+    flex: 1;
+    padding: 1.25rem;
+    overflow-y: auto;
+}
+
+.right-sidebar.collapsed .right-sidebar-content {
+    display: none;
+}
+
+/* Match the inner-section look from the left sidebar so headings,
+   buttons and button-rows feel native in the analytics panel too. */
+.right-sidebar-content section {
+    margin-bottom: 1.5rem;
+}
+
+.right-sidebar-content h2 {
+    margin: 0 0 0.6rem 0;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7785;
+    font-weight: 600;
+}
+
+.right-sidebar-content button {
+    padding: 0.55rem 0.7rem;
+    background: #fff;
+    color: #2c3e50;
+    border: 1px solid #c4cad1;
+    border-radius: 4px;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.right-sidebar-content button:hover {
+    background: #eef2f5;
+}
+
+.right-sidebar-content button.small {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.82rem;
+}
+
 .controls input[type="range"] {
     width: 100%;
     margin-top: 0.25rem;

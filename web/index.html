@@ -286,20 +286,28 @@
             </section>
 
             <section>
-                <h2>Сходимость</h2>
-                <canvas id="convergence-chart"></canvas>
-                <div class="button-row">
-                    <button id="chart-clear-btn" class="small">↺ Очистить</button>
-                </div>
-            </section>
-
-            <section>
                 <h3>Результат</h3>
                 <pre id="result-text">—</pre>
             </section>
         </aside>
 
         <section id="graph-container"></section>
+
+        <aside class="right-sidebar" id="right-sidebar">
+            <div class="right-sidebar-header">
+                <button id="right-sidebar-toggle" title="Свернуть панель">→</button>
+                <h2 class="right-sidebar-title">Сравнение</h2>
+            </div>
+            <div class="right-sidebar-content">
+                <section>
+                    <h2>Сходимость</h2>
+                    <canvas id="convergence-chart"></canvas>
+                    <div class="button-row">
+                        <button id="chart-clear-btn" class="small">↺ Очистить</button>
+                    </div>
+                </section>
+            </div>
+        </aside>
     </main>
 
     <script type="module" src="./src/main.js"></script>

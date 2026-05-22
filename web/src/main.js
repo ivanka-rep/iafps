@@ -111,6 +111,10 @@ async function init() {
         // Chart
         chartCanvas:   document.getElementById("convergence-chart"),
         chartClearBtn: document.getElementById("chart-clear-btn"),
+
+        // Right (analytics) sidebar
+        rightSidebar:       document.getElementById("right-sidebar"),
+        rightSidebarToggle: document.getElementById("right-sidebar-toggle"),
     };
 
     chart.init(els.chartCanvas);
@@ -160,6 +164,7 @@ async function init() {
     updateAlgoVisibility();
 
     els.chartClearBtn.addEventListener("click", () => chart.clear());
+    els.rightSidebarToggle.addEventListener("click", toggleRightSidebar);
 
     switchGraph(graphs[0].id);
 }
@@ -325,6 +330,22 @@ function pushToChart(algoKey, result) {
     const label = CHART_LABELS[algoKey] || algoKey;
     const color = CHART_COLORS[algoKey] || "#666";
     chart.setSeries(label, color, result.history, { dashed: algoKey === "dijkstra" });
+}
+
+// ---- right sidebar toggle ----
+
+function toggleRightSidebar() {
+    const collapsed = els.rightSidebar.classList.toggle("collapsed");
+    els.rightSidebarToggle.textContent = collapsed ? "←" : "→";
+    els.rightSidebarToggle.title = collapsed ? "Развернуть панель" : "Свернуть панель";
+
+    // The graph container grows or shrinks as the sidebar slides — wait for
+    // the CSS transition to finish, then ask cytoscape to recompute its
+    // viewport so nothing gets clipped.
+    setTimeout(() => {
+        const cy = getCy();
+        if (cy) cy.resize();
+    }, 280);
 }
 
 // ---- algorithm-section visibility ----

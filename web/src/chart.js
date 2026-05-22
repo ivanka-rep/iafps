@@ -17,6 +17,12 @@ export function init(canvasEl) {
     canvas = canvasEl;
     ctx = canvas.getContext("2d");
     window.addEventListener("resize", redraw);
+    // Redraw when the canvas itself changes size (sidebar collapse/expand,
+    // container reflow, etc.) — window resize alone isn't enough.
+    if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => redraw());
+        ro.observe(canvas);
+    }
     redraw();
 }
 
