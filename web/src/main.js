@@ -66,6 +66,16 @@ async function init() {
         acoNIter:    document.getElementById("aco-n-iter"),
         acoElitist:  document.getElementById("aco-elitist"),
         acoResetBtn: document.getElementById("aco-reset-btn"),
+
+        // GA param controls
+        gaParamsSection: document.getElementById("ga-params"),
+        gaPop:        document.getElementById("ga-pop"),
+        gaGens:       document.getElementById("ga-gens"),
+        gaCrossover:  document.getElementById("ga-crossover"),
+        gaMutation:   document.getElementById("ga-mutation"),
+        gaTournament: document.getElementById("ga-tournament"),
+        gaElite:      document.getElementById("ga-elite"),
+        gaResetBtn:   document.getElementById("ga-reset-btn"),
     };
 
     try {
@@ -106,11 +116,36 @@ async function init() {
     els.addEdgeBtn.addEventListener("click",  () => setEditorMode("add-edge"));
     els.deleteBtn.addEventListener("click",   () => setEditorMode("delete"));
 
-    setupACOParamSliders();
+    bindParamSliders(ACO_SLIDERS, els.acoResetBtn, resetACOParams);
+    bindParamSliders(GA_SLIDERS,  els.gaResetBtn,  resetGAParams);
     els.algorithmSelect.addEventListener("change", updateAlgoVisibility);
     updateAlgoVisibility();
 
     switchGraph(graphs[0].id);
+}
+
+// ---- shared helpers for algorithm parameter panels ----
+
+/**
+ * Hook up a list of range sliders to their value-display spans, and bind a
+ * reset button that restores defaults via the supplied callback.
+ *
+ * @param {Array<[string, string, number]>} sliders  — [elKey, valSpanId, decimals]
+ * @param {HTMLButtonElement} resetBtn               — reset button
+ * @param {() => void} resetFn                       — restores defaults + re-runs displays
+ */
+function bindParamSliders(sliders, resetBtn, resetFn) {
+    for (const [elKey, valId, decimals] of sliders) {
+        const slider = els[elKey];
+        const valEl = document.getElementById(valId);
+        const update = () => {
+            const v = parseFloat(slider.value);
+            valEl.textContent = decimals === 0 ? String(Math.round(v)) : v.toFixed(decimals);
+        };
+        slider.addEventListener("input", update);
+        update();
+    }
+    resetBtn.addEventListener("click", resetFn);
 }
 
 // ---- ACO parameter controls ----
@@ -132,20 +167,6 @@ const ACO_SLIDERS = [
     ["acoNAnts",  "aco-n-ants-val", 0],
     ["acoNIter",  "aco-n-iter-val", 0],
 ];
-
-function setupACOParamSliders() {
-    for (const [elKey, valId, decimals] of ACO_SLIDERS) {
-        const slider = els[elKey];
-        const valEl = document.getElementById(valId);
-        const update = () => {
-            const v = parseFloat(slider.value);
-            valEl.textContent = decimals === 0 ? String(Math.round(v)) : v.toFixed(decimals);
-        };
-        slider.addEventListener("input", update);
-        update();
-    }
-    els.acoResetBtn.addEventListener("click", resetACOParams);
-}
 
 function resetACOParams() {
     els.acoAlpha.value   = ACO_DEFAULTS.alpha;
@@ -170,9 +191,62 @@ function getACOConfig() {
     };
 }
 
+// ---- GA parameter controls ----
+
+const GA_DEFAULTS = {
+    population_size: 50,
+    n_generations: 80,
+    crossover_rate: 0.85,
+    mutation_rate: 0.25,
+    tournament_size: 3,
+    elite_count: 2,
+};
+
+const GA_SLIDERS = [
+    ["gaPop",        "ga-pop-val",        0],
+    ["gaGens",       "ga-gens-val",       0],
+    ["gaCrossover",  "ga-crossover-val",  2],
+    ["gaMutation",   "ga-mutation-val",   2],
+    ["gaTournament", "ga-tournament-val", 0],
+    ["gaElite",      "ga-elite-val",      0],
+];
+
+function resetGAParams() {
+    els.gaPop.value        = GA_DEFAULTS.population_size;
+    els.gaGens.value       = GA_DEFAULTS.n_generations;
+    els.gaCrossover.value  = GA_DEFAULTS.crossover_rate;
+    els.gaMutation.value   = GA_DEFAULTS.mutation_rate;
+    els.gaTournament.value = GA_DEFAULTS.tournament_size;
+    els.gaElite.value      = GA_DEFAULTS.elite_count;
+    for (const [elKey] of GA_SLIDERS) {
+        els[elKey].dispatchEvent(new Event("input"));
+    }
+}
+
+function getGAConfig() {
+    return {
+        population_size: parseInt(els.gaPop.value, 10),
+        n_generations:   parseInt(els.gaGens.value, 10),
+        crossover_rate:  parseFloat(els.gaCrossover.value),
+        mutation_rate:   parseFloat(els.gaMutation.value),
+        tournament_size: parseInt(els.gaTournament.value, 10),
+        elite_count:     parseInt(els.gaElite.value, 10),
+    };
+}
+
+// ---- algorithm-section visibility ----
+
 function updateAlgoVisibility() {
     const algo = els.algorithmSelect.value;
     els.acoParamsSection.hidden = algo !== "aco";
+    els.gaParamsSection.hidden  = algo !== "ga";
+}
+
+/** Resolve the parameter object to pass to an algorithm runner for the given key. */
+function configFor(algoKey) {
+    if (algoKey === "aco") return getACOConfig();
+    if (algoKey === "ga")  return getGAConfig();
+    return undefined;
 }
 
 // ---- graph selection / rendering ----
@@ -341,7 +415,7 @@ function runInstant() {
         return;
     }
 
-    const algoConfig = algoKey === "aco" ? getACOConfig() : undefined;
+    const algoConfig = configFor(algoKey);
 
     const t0 = performance.now();
     const result = impl.run(currentGraph, source, target, algoConfig);
@@ -366,7 +440,7 @@ function runAnimated() {
         return;
     }
 
-    const algoConfig = algoKey === "aco" ? getACOConfig() : undefined;
+    const algoConfig = configFor(algoKey);
 
     const t0 = performance.now();
     const result = impl.traced(currentGraph, source, target, algoConfig);
@@ -464,6 +538,12 @@ function renderResult(result, algoKey, source, target, elapsedMs, animated) {
             `Параметры:   α=${c.alpha}, β=${c.beta}, ρ=${c.rho.toFixed(2)}, ` +
             `${c.n_ants} ants × ${c.n_iterations} iter` +
             (c.elitist ? ", элитизм" : "") + "\n";
+    } else if (algoKey === "ga") {
+        const c = getGAConfig();
+        text +=
+            `Параметры:   pop=${c.population_size}, gens=${c.n_generations}, ` +
+            `crossover=${c.crossover_rate.toFixed(2)}, mutation=${c.mutation_rate.toFixed(2)}, ` +
+            `tournament=${c.tournament_size}, elite=${c.elite_count}\n`;
     }
     text +=
         `Длина пути:  ${formatDistance(result.distance)}\n` +

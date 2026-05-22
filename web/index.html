@@ -140,6 +140,74 @@
                 </div>
             </section>
 
+            <section id="ga-params" hidden>
+                <h2>Параметры GA</h2>
+
+                <div class="param-row">
+                    <label for="ga-pop" title="Размер популяции. Больше — больше разнообразия, но дольше итерация.">
+                        Размер популяции
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-pop" min="10" max="150" step="10" value="50">
+                        <span class="param-value" id="ga-pop-val">50</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="ga-gens" title="Сколько поколений эволюционирует популяция. Больше — лучше сходимость и дольше анимация.">
+                        N поколений
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-gens" min="10" max="200" step="10" value="80">
+                        <span class="param-value" id="ga-gens-val">80</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="ga-crossover" title="Вероятность кроссинговера: какая доля потомков получается слиянием родителей.">
+                        Кроссинговер
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-crossover" min="0" max="1" step="0.05" value="0.85">
+                        <span class="param-value" id="ga-crossover-val">0.85</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="ga-mutation" title="Вероятность мутации: какая доля потомков получает перегенерированный хвост.">
+                        Мутация
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-mutation" min="0" max="1" step="0.05" value="0.25">
+                        <span class="param-value" id="ga-mutation-val">0.25</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="ga-tournament" title="Размер турнира при селекции. Больше — выше давление отбора (быстрее сходимость, меньше разнообразия). 1 — чистый random.">
+                        Размер турнира
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-tournament" min="1" max="10" step="1" value="3">
+                        <span class="param-value" id="ga-tournament-val">3</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="ga-elite" title="Сколько лучших особей переносится без изменений каждое поколение. 0 — глобально-лучший может потеряться.">
+                        Элита
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="ga-elite" min="0" max="10" step="1" value="2">
+                        <span class="param-value" id="ga-elite-val">2</span>
+                    </div>
+                </div>
+
+                <div class="button-row">
+                    <button id="ga-reset-btn" class="small">↺ К дефолтам</button>
+                </div>
+            </section>
+
             <section>
                 <h2>Анимация</h2>
                 <label>
