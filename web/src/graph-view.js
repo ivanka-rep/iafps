@@ -117,6 +117,22 @@ const STYLE = [
         },
     },
     {
+        selector: ".pop-edge",
+        style: {
+            "line-color": "#1abc9c",
+            "width": 2,
+            "opacity": 0.35,
+        },
+    },
+    {
+        selector: ".gen-best",
+        style: {
+            "line-color": "#16a085",
+            "width": 5,
+            "opacity": 1,
+        },
+    },
+    {
         selector: ".relaxed",
         style: {
             "line-color": "#f5b041",

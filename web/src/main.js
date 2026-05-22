@@ -4,6 +4,7 @@ import { loadGraphs } from "./graph-loader.js";
 import { renderGraph, highlightPath, clearHighlight, getCy } from "./graph-view.js";
 import { shortestPath, shortestPathTraced } from "./algorithms/dijkstra.js";
 import { shortestPathACO, shortestPathACOTraced } from "./algorithms/aco.js";
+import { shortestPathGA, shortestPathGATraced } from "./algorithms/ga.js";
 import * as anim from "./animation.js";
 import * as editor from "./graph-editor.js";
 
@@ -17,6 +18,10 @@ const ALGORITHMS = {
     aco: {
         run:    shortestPathACO,
         traced: shortestPathACOTraced,
+    },
+    ga: {
+        run:    shortestPathGA,
+        traced: shortestPathGATraced,
     },
 };
 
@@ -433,6 +438,7 @@ function describeStep(step) {
         case "ant_path":        return `best ant L=${formatDistance(step.length)} (${step.path.length - 1} hops)`;
         case "best_updated":    return `★ new best L=${formatDistance(step.length)} at iter ${step.iteration}`;
         case "iteration_end":   return `iter ${step.iteration} done — best=${formatDistance(step.best_length)}, avg=${formatDistance(step.avg_length)}`;
+        case "generation":      return `gen ${step.generation}: best=${formatDistance(step.best_length)}, gen=${formatDistance(step.gen_best_length)}, avg=${formatDistance(step.avg_length)}`;
         default:                return step.type;
     }
 }
