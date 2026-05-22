@@ -1,17 +1,25 @@
 // Lightweight multi-series line chart drawn on a <canvas>. No external libs.
 //
 // API:
-//   init(canvasEl)                                — bind to a canvas element
-//   setSeries(name, color, data, { dashed })      — add or replace a curve
-//   clearSeries(name)                             — remove one curve
-//   clear()                                       — remove all curves
+//   init(canvasEl)                                       — bind to a canvas
+//   setSeries(name, color, data, { dashed })             — add/replace a line
+//   setBandSeries(name, color, {min, avg, max})          — add/replace a band
+//   clearSeries(name)                                    — remove one series
+//   clear()                                              — remove everything
 //
-// Convention: a series with length 1 is rendered as a horizontal reference
-// line spanning the full x-axis (used for Dijkstra's exact optimum).
+// Conventions:
+//   - A line series with length 1 is rendered as a horizontal reference line
+//     spanning the full x-axis (used for Dijkstra's exact optimum).
+//   - A band series renders a translucent fill between `min` and `max` arrays
+//     plus a solid line at `avg`. Used by multi-run statistics to show the
+//     min/avg/max corridor of N independent runs of a metaheuristic.
 
 let canvas = null;
 let ctx = null;
-const series = new Map(); // name -> { color, data: number[], dashed: boolean }
+const series = new Map();
+// Series shape:
+//   line: { type: "line", color, data: number[], dashed: boolean }
+//   band: { type: "band", color, data: { min: number[], avg: number[], max: number[] } }
 
 export function init(canvasEl) {
     canvas = canvasEl;
@@ -28,9 +36,26 @@ export function init(canvasEl) {
 
 export function setSeries(name, color, data, opts = {}) {
     series.set(name, {
+        type: "line",
         color,
         data: Array.from(data),
         dashed: !!opts.dashed,
+    });
+    redraw();
+}
+
+export function setBandSeries(name, color, bandData) {
+    if (!bandData || !bandData.min || !bandData.avg || !bandData.max) {
+        throw new Error("setBandSeries: bandData must have min/avg/max arrays");
+    }
+    series.set(name, {
+        type: "band",
+        color,
+        data: {
+            min: Array.from(bandData.min),
+            avg: Array.from(bandData.avg),
+            max: Array.from(bandData.max),
+        },
     });
     redraw();
 }
@@ -70,17 +95,26 @@ function redraw() {
         return;
     }
 
-    // Compute data extents
+    // Compute data extents (across both line and band series)
     let maxX = 1;
     let minY = Infinity;
     let maxY = -Infinity;
+    const updateY = (y) => {
+        if (Number.isFinite(y)) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+    };
     for (const s of series.values()) {
-        if (s.data.length - 1 > maxX) maxX = s.data.length - 1;
-        for (const y of s.data) {
-            if (Number.isFinite(y)) {
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
-            }
+        if (s.type === "band") {
+            const len = s.data.avg.length;
+            if (len - 1 > maxX) maxX = len - 1;
+            for (const y of s.data.min) updateY(y);
+            for (const y of s.data.max) updateY(y);
+            for (const y of s.data.avg) updateY(y);
+        } else {
+            if (s.data.length - 1 > maxX) maxX = s.data.length - 1;
+            for (const y of s.data) updateY(y);
         }
     }
     if (!Number.isFinite(minY)) {
@@ -140,16 +174,48 @@ function redraw() {
     ctx.lineTo(pad.l + plotW, pad.t + plotH);
     ctx.stroke();
 
-    // Series — Dijkstra (single-point) drawn last so it overlays on top
-    const orderedNames = [];
-    for (const name of series.keys()) {
-        if (series.get(name).data.length > 1) orderedNames.push(name);
-    }
-    for (const name of series.keys()) {
-        if (series.get(name).data.length === 1) orderedNames.push(name);
+    // Draw bands first (filled areas) so the line series sit on top.
+    for (const s of series.values()) {
+        if (s.type !== "band") continue;
+        const { min, max, avg } = s.data;
+        const n = avg.length;
+        if (n === 0) continue;
+
+        // Fill polygon: min[0..n] going forward, max[n..0] going back.
+        ctx.fillStyle = hexToRgba(s.color, 0.18);
+        ctx.beginPath();
+        ctx.moveTo(xCoord(0), yCoord(max[0]));
+        for (let i = 1; i < n; i++) ctx.lineTo(xCoord(i), yCoord(max[i]));
+        for (let i = n - 1; i >= 0; i--) ctx.lineTo(xCoord(i), yCoord(min[i]));
+        ctx.closePath();
+        ctx.fill();
+
+        // Solid avg line on top of the fill
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            const x = xCoord(i);
+            const y = yCoord(avg[i]);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
     }
 
-    for (const name of orderedNames) {
+    // Line series — multi-point lines first, single-point (Dijkstra ref line) last.
+    const lineNames = [];
+    for (const name of series.keys()) {
+        const s = series.get(name);
+        if (s.type === "line" && s.data.length > 1) lineNames.push(name);
+    }
+    for (const name of series.keys()) {
+        const s = series.get(name);
+        if (s.type === "line" && s.data.length === 1) lineNames.push(name);
+    }
+
+    for (const name of lineNames) {
         const s = series.get(name);
         ctx.strokeStyle = s.color;
         ctx.lineWidth = 2;
@@ -179,8 +245,16 @@ function redraw() {
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     for (const [name, s] of series.entries()) {
-        ctx.fillStyle = s.color;
-        ctx.fillRect(lx, ly + 3, 14, 3);
+        if (s.type === "band") {
+            // Filled rectangle (band) with a darker line on top
+            ctx.fillStyle = hexToRgba(s.color, 0.3);
+            ctx.fillRect(lx, ly + 2, 14, 6);
+            ctx.fillStyle = s.color;
+            ctx.fillRect(lx, ly + 4, 14, 2);
+        } else {
+            ctx.fillStyle = s.color;
+            ctx.fillRect(lx, ly + 3, 14, 3);
+        }
         ctx.fillStyle = "#3b4654";
         ctx.fillText(name, lx + 18, ly);
         ly += 12;
@@ -200,4 +274,11 @@ function formatTick(v) {
     if (Math.abs(v) >= 100) return v.toFixed(0);
     if (Math.abs(v) >= 10) return v.toFixed(1);
     return v.toFixed(2);
+}
+
+function hexToRgba(hex, alpha) {
+    const m = hex.replace("#", "").match(/.{2}/g);
+    if (!m || m.length !== 3) return hex;
+    const [r, g, b] = m.map((s) => parseInt(s, 16));
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

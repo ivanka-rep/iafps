@@ -115,6 +115,12 @@ async function init() {
         // Right (analytics) sidebar
         rightSidebar:       document.getElementById("right-sidebar"),
         rightSidebarToggle: document.getElementById("right-sidebar-toggle"),
+
+        // Multi-run controls
+        nRunsSlider:  document.getElementById("n-runs"),
+        nRunsVal:     document.getElementById("n-runs-val"),
+        runAllBtn:    document.getElementById("run-all-btn"),
+        runAllStatus: document.getElementById("run-all-status"),
     };
 
     chart.init(els.chartCanvas);
@@ -165,6 +171,11 @@ async function init() {
 
     els.chartClearBtn.addEventListener("click", () => chart.clear());
     els.rightSidebarToggle.addEventListener("click", toggleRightSidebar);
+
+    els.nRunsSlider.addEventListener("input", () => {
+        els.nRunsVal.textContent = els.nRunsSlider.value;
+    });
+    els.runAllBtn.addEventListener("click", runAllAlgorithms);
 
     switchGraph(graphs[0].id);
 }
@@ -332,6 +343,186 @@ function pushToChart(algoKey, result) {
     chart.setSeries(label, color, result.history, { dashed: algoKey === "dijkstra" });
 }
 
+// ---- multi-run / run-all ----
+
+const METAHEURISTICS = ["aco", "ga", "pso"];
+
+/** Yield to the event loop so the UI can repaint between heavy runs. */
+function yieldUI() {
+    return new Promise((r) => setTimeout(r, 0));
+}
+
+async function runAllAlgorithms() {
+    if (!hasRunnableGraph()) return;
+
+    setEditorMode("view");
+    anim.stop();
+    clearHighlight();
+
+    const source = els.sourceSelect.value;
+    const target = els.targetSelect.value;
+    const N = parseInt(els.nRunsSlider.value, 10);
+
+    els.runAllBtn.disabled = true;
+    els.runAllStatus.textContent = `Подготовка...`;
+    await yieldUI();
+
+    // Drop earlier metaheuristic series so they don't linger when N changes.
+    for (const algoKey of METAHEURISTICS) {
+        chart.clearSeries(CHART_LABELS[algoKey]);
+    }
+
+    const summaries = {};
+
+    // Dijkstra baseline (exact, single run)
+    els.runAllStatus.textContent = `Dijkstra...`;
+    await yieldUI();
+    const t0 = performance.now();
+    const dijkstraResult = ALGORITHMS.dijkstra.run(currentGraph, source, target);
+    const dijkstraMs = performance.now() - t0;
+    pushToChart("dijkstra", dijkstraResult);
+    summaries.dijkstra = {
+        distance: dijkstraResult.distance,
+        path: dijkstraResult.path,
+        elapsedMs: dijkstraMs,
+    };
+
+    // Each metaheuristic: run N times, push line (N=1) or band (N>1).
+    let i = 0;
+    for (const algoKey of METAHEURISTICS) {
+        i += 1;
+        els.runAllStatus.textContent = `${algoKey.toUpperCase()} (${i}/3, N=${N})...`;
+        await yieldUI();
+
+        const config = configFor(algoKey);
+        const histories = [];
+        const distances = [];
+
+        const tStart = performance.now();
+        for (let k = 0; k < N; k++) {
+            const r = ALGORITHMS[algoKey].run(currentGraph, source, target, config);
+            if (r.path !== null && r.history && r.history.length > 0) {
+                histories.push(r.history);
+                distances.push(r.distance);
+            }
+        }
+        const elapsedMs = performance.now() - tStart;
+
+        if (histories.length === 0) {
+            summaries[algoKey] = { failed: true, elapsedMs };
+            continue;
+        }
+
+        if (N === 1 || histories.length === 1) {
+            chart.setSeries(
+                CHART_LABELS[algoKey],
+                CHART_COLORS[algoKey],
+                histories[0]
+            );
+        } else {
+            const stats = aggregateHistories(histories);
+            chart.setBandSeries(
+                `${CHART_LABELS[algoKey]} (N=${histories.length})`,
+                CHART_COLORS[algoKey],
+                stats
+            );
+            // Drop the plain line label so we don't double-up the legend.
+            chart.clearSeries(CHART_LABELS[algoKey]);
+        }
+
+        summaries[algoKey] = {
+            distances,
+            minDist: Math.min(...distances),
+            avgDist: distances.reduce((a, b) => a + b, 0) / distances.length,
+            maxDist: Math.max(...distances),
+            successful: histories.length,
+            attempted: N,
+            elapsedMs,
+        };
+    }
+
+    els.runAllStatus.textContent = `Готово (${N} прогон${pluralize(N)} × 3 алгоритма)`;
+    els.runAllBtn.disabled = false;
+    renderMultiRunSummary(summaries, source, target, N);
+}
+
+function pluralize(n) {
+    if (n % 10 === 1 && n % 100 !== 11) return "";
+    if ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) return "а";
+    return "ов";
+}
+
+/** Combine N histories into per-step min/avg/max arrays. */
+function aggregateHistories(histories) {
+    if (histories.length === 0) return { min: [], avg: [], max: [] };
+    // All runs of the same config produce the same-length history, but be
+    // defensive in case a stuck run terminated early.
+    const len = Math.max(...histories.map((h) => h.length));
+    const min = new Array(len).fill(Infinity);
+    const max = new Array(len).fill(-Infinity);
+    const sum = new Array(len).fill(0);
+    const cnt = new Array(len).fill(0);
+
+    for (const h of histories) {
+        const last = h[h.length - 1];
+        for (let i = 0; i < len; i++) {
+            // Pad shorter histories with their final value so the band doesn't
+            // dive to zero on early termination.
+            const v = i < h.length ? h[i] : last;
+            if (Number.isFinite(v)) {
+                if (v < min[i]) min[i] = v;
+                if (v > max[i]) max[i] = v;
+                sum[i] += v;
+                cnt[i] += 1;
+            }
+        }
+    }
+    const avg = sum.map((s, i) => (cnt[i] > 0 ? s / cnt[i] : 0));
+    return { min, avg, max };
+}
+
+function renderMultiRunSummary(summaries, source, target, N) {
+    const optimum = summaries.dijkstra?.distance;
+    const lines = [];
+    lines.push(`Run-all от ${source} до ${target}, N=${N}`);
+    if (optimum !== undefined && Number.isFinite(optimum)) {
+        lines.push(
+            `Dijkstra: ${formatDistance(optimum)} (${summaries.dijkstra.elapsedMs.toFixed(1)} мс)`
+        );
+    }
+    lines.push("");
+
+    for (const algoKey of METAHEURISTICS) {
+        const s = summaries[algoKey];
+        if (!s || s.failed) {
+            lines.push(`${algoKey.toUpperCase().padEnd(4)} FAIL`);
+            continue;
+        }
+        const gap =
+            optimum > 0 ? ((s.avgDist - optimum) / optimum) * 100 : 0;
+        const gapStr = `${gap >= 0 ? "+" : ""}${gap.toFixed(2)}%`;
+        if (N === 1 || s.successful === 1) {
+            lines.push(
+                `${algoKey.toUpperCase().padEnd(4)} ` +
+                `dist=${formatDistance(s.avgDist)} ` +
+                `gap=${gapStr} ` +
+                `(${s.elapsedMs.toFixed(0)} мс)`
+            );
+        } else {
+            const spread = s.maxDist - s.minDist;
+            lines.push(
+                `${algoKey.toUpperCase().padEnd(4)} ` +
+                `min=${formatDistance(s.minDist)} ` +
+                `avg=${formatDistance(s.avgDist)} ` +
+                `max=${formatDistance(s.maxDist)} ` +
+                `(spread ${formatDistance(spread)}, gap ${gapStr}, ` +
+                `${s.elapsedMs.toFixed(0)} мс)`
+            );
+        }
+    }
+    els.resultText.textContent = lines.join("\n");
+}
+
 // ---- right sidebar toggle ----
 
 function toggleRightSidebar() {
@@ -381,6 +572,7 @@ function switchGraph(graphId) {
     refreshMeta();
     els.resultText.textContent = "—";
     els.animStatus.textContent = "—";
+    els.runAllStatus.textContent = "—";
     setPauseEnabled(false);
     // Lengths from one graph aren't comparable to another's — drop curves.
     chart.clear();

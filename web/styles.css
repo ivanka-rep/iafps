@@ -310,6 +310,22 @@ main {
     font-size: 0.82rem;
 }
 
+.right-sidebar-content button.primary {
+    width: 100%;
+    background: #3498db;
+    color: #fff;
+    border-color: #2980b9;
+}
+
+.right-sidebar-content button.primary:hover {
+    background: #2980b9;
+}
+
+.right-sidebar-content button.primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .controls input[type="range"] {
     width: 100%;
     margin-top: 0.25rem;
