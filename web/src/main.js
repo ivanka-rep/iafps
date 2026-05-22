@@ -8,6 +8,22 @@ import { shortestPathGA, shortestPathGATraced } from "./algorithms/ga.js";
 import { shortestPathPSO, shortestPathPSOTraced } from "./algorithms/pso.js";
 import * as anim from "./animation.js";
 import * as editor from "./graph-editor.js";
+import * as chart from "./chart.js";
+
+// Colors for the convergence chart — match each algorithm's main visual hue
+// (Dijkstra=red dashed for the optimum line, others saturated solid).
+const CHART_COLORS = {
+    dijkstra: "#e74c3c",
+    aco:      "#e67e22",
+    ga:       "#16a085",
+    pso:      "#2980b9",
+};
+const CHART_LABELS = {
+    dijkstra: "Dijkstra (оптимум)",
+    aco:      "ACO",
+    ga:       "GA",
+    pso:      "PSO",
+};
 
 // Algorithm registry. Each entry exposes both an instant runner and (optionally)
 // a traced runner used by the animation player.
@@ -91,7 +107,13 @@ async function init() {
         psoC2:         document.getElementById("pso-c2"),
         psoHeuristic:  document.getElementById("pso-heuristic"),
         psoResetBtn:   document.getElementById("pso-reset-btn"),
+
+        // Chart
+        chartCanvas:   document.getElementById("convergence-chart"),
+        chartClearBtn: document.getElementById("chart-clear-btn"),
     };
+
+    chart.init(els.chartCanvas);
 
     try {
         graphs = await loadGraphs();
@@ -136,6 +158,8 @@ async function init() {
     bindParamSliders(PSO_SLIDERS, els.psoResetBtn, resetPSOParams);
     els.algorithmSelect.addEventListener("change", updateAlgoVisibility);
     updateAlgoVisibility();
+
+    els.chartClearBtn.addEventListener("click", () => chart.clear());
 
     switchGraph(graphs[0].id);
 }
@@ -293,6 +317,16 @@ function getPSOConfig() {
     };
 }
 
+// ---- convergence chart ----
+
+/** Push the algorithm's best-length history to the chart as a labelled series. */
+function pushToChart(algoKey, result) {
+    if (!result || !result.history || result.history.length === 0) return;
+    const label = CHART_LABELS[algoKey] || algoKey;
+    const color = CHART_COLORS[algoKey] || "#666";
+    chart.setSeries(label, color, result.history, { dashed: algoKey === "dijkstra" });
+}
+
 // ---- algorithm-section visibility ----
 
 function updateAlgoVisibility() {
@@ -327,6 +361,8 @@ function switchGraph(graphId) {
     els.resultText.textContent = "—";
     els.animStatus.textContent = "—";
     setPauseEnabled(false);
+    // Lengths from one graph aren't comparable to another's — drop curves.
+    chart.clear();
 }
 
 function onGraphMutated() {
@@ -482,6 +518,7 @@ function runInstant() {
     const result = impl.run(currentGraph, source, target, algoConfig);
     const elapsedMs = performance.now() - t0;
 
+    pushToChart(algoKey, result);
     renderResult(result, algoKey, source, target, elapsedMs, /*animated*/ false);
 }
 
@@ -507,6 +544,7 @@ function runAnimated() {
     const result = impl.traced(currentGraph, source, target, algoConfig);
     const elapsedMs = performance.now() - t0;
 
+    pushToChart(algoKey, result);
     els.animStatus.textContent = `Шагов в трассе: ${result.trace.length}`;
     setPauseEnabled(true);
 

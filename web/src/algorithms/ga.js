@@ -278,10 +278,19 @@ function mutate(path, adj, target) {
 
 export function shortestPathGA(graph, source, target, userConfig = {}) {
     const r = ga(graph, source, target, userConfig, false);
-    return { distance: r.best_length, path: r.best_path };
+    return {
+        distance: r.best_length,
+        path: r.best_path,
+        history: r.best_length_history,
+    };
 }
 
 export function shortestPathGATraced(graph, source, target, userConfig = {}) {
     const r = ga(graph, source, target, userConfig, true);
-    return { distance: r.best_length, path: r.best_path, trace: r.trace };
+    return {
+        distance: r.best_length,
+        path: r.best_path,
+        trace: r.trace,
+        history: r.best_length_history,
+    };
 }

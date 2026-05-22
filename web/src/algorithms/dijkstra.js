@@ -91,14 +91,17 @@ export function reconstructPath(prev, target) {
 
 /**
  * Shortest path between two nodes.
- * @returns {{distance: number, path: string[]|null}}
+ * @returns {{distance: number, path: string[]|null, history: number[]}}
+ *   `history` is a one-element array containing the optimal distance, so the
+ *   convergence chart can render Dijkstra as a horizontal reference line.
  */
 export function shortestPath(graph, source, target) {
     const { dist, prev } = dijkstra(graph, source);
     if (dist.get(target) === INF) {
-        return { distance: INF, path: null };
+        return { distance: INF, path: null, history: [] };
     }
-    return { distance: dist.get(target), path: reconstructPath(prev, target) };
+    const d = dist.get(target);
+    return { distance: d, path: reconstructPath(prev, target), history: [d] };
 }
 
 /**
@@ -156,16 +159,18 @@ export function dijkstraTraced(graph, source) {
 
 /**
  * Shortest path between two nodes, plus the step trace.
- * @returns {{distance: number, path: string[]|null, trace: object[]}}
+ * @returns {{distance: number, path: string[]|null, trace: object[], history: number[]}}
  */
 export function shortestPathTraced(graph, source, target) {
     const { dist, prev, trace } = dijkstraTraced(graph, source);
     if (dist.get(target) === INF) {
-        return { distance: INF, path: null, trace };
+        return { distance: INF, path: null, trace, history: [] };
     }
+    const d = dist.get(target);
     return {
-        distance: dist.get(target),
+        distance: d,
         path: reconstructPath(prev, target),
         trace,
+        history: [d],
     };
 }

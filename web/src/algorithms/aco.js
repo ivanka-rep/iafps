@@ -258,10 +258,19 @@ function constructAntPath(adj, source, target, tau, config, maxPathLength) {
 
 export function shortestPathACO(graph, source, target, userConfig = {}) {
     const result = aco(graph, source, target, userConfig, /*recordTrace*/ false);
-    return { distance: result.best_length, path: result.best_path };
+    return {
+        distance: result.best_length,
+        path: result.best_path,
+        history: result.best_length_history,
+    };
 }
 
 export function shortestPathACOTraced(graph, source, target, userConfig = {}) {
     const result = aco(graph, source, target, userConfig, /*recordTrace*/ true);
-    return { distance: result.best_length, path: result.best_path, trace: result.trace };
+    return {
+        distance: result.best_length,
+        path: result.best_path,
+        trace: result.trace,
+        history: result.best_length_history,
+    };
 }
