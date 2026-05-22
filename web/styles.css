@@ -7,6 +7,9 @@ body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: #1a1a1a;
     background: #fafafa;
+    /* Whole UI is sized to the viewport (header + main fills the rest), so
+       any scrollbar at the document level is from a layout glitch — clip. */
+    overflow: hidden;
 }
 
 header {
@@ -31,6 +34,9 @@ header .subtitle {
 main {
     display: flex;
     height: calc(100vh - 76px);
+    /* Contains the cytoscape canvas during sidebar transitions so it can't
+       push the layout wider than the viewport. */
+    overflow: hidden;
 }
 
 .controls {
@@ -336,6 +342,12 @@ main {
 
 #graph-container {
     flex: 1;
+    /* Without an explicit min-width, flex items default to min-width:auto,
+       which is the natural size of the content. The cytoscape canvas then
+       prevents this container from shrinking when the right sidebar
+       expands back — causing a phantom horizontal scrollbar. */
+    min-width: 0;
+    min-height: 0;
     background: #ffffff;
     position: relative;
 }
