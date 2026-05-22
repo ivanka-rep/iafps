@@ -120,7 +120,9 @@ function applyStep(cy, step) {
 
         case "done":
             cy.nodes(".current").removeClass("current").addClass("visited");
-            cy.elements().removeClass("ant-trail pop-edge gen-best");
+            cy.elements().removeClass(
+                "ant-trail pop-edge gen-best swarm-particle swarm-best"
+            );
             // Reset inline edge styles set by pheromone visualization so the
             // final .path overlay can apply cleanly.
             cy.edges().forEach((e) => e.removeStyle());
@@ -188,14 +190,19 @@ function applyStep(cy, step) {
             break;
         }
 
-        // ---- GA ----
-        case "generation": {
-            // Clear previous generation's population overlay
-            cy.elements().removeClass("pop-edge gen-best");
-            // Reset any inline edge styles from previous generation
+        // ---- GA & PSO (population-based) ----
+        case "generation":
+        case "swarm_iteration": {
+            // Pick the right class pair so PSO and GA are visually distinct.
+            const isSwarm = step.type === "swarm_iteration";
+            const sampleClass = isSwarm ? "swarm-particle" : "pop-edge";
+            const bestClass   = isSwarm ? "swarm-best"     : "gen-best";
+
+            // Clear previous iteration's overlay (both palettes — safe)
+            cy.elements().removeClass("pop-edge gen-best swarm-particle swarm-best");
             cy.edges().forEach((e) => e.removeStyle());
 
-            // Translucent overlay for every sampled individual
+            // Translucent overlay for every sampled individual / particle
             if (step.sample_paths) {
                 for (const sample of step.sample_paths) {
                     for (let i = 0; i < sample.path.length - 1; i++) {
@@ -204,19 +211,20 @@ function applyStep(cy, step) {
                         const eA = cy.getElementById(`${u}-${v}`);
                         const eB = cy.getElementById(`${v}-${u}`);
                         const e = eA.length ? eA : eB;
-                        if (e.length) e.addClass("pop-edge");
+                        if (e.length) e.addClass(sampleClass);
                     }
                 }
             }
-            // Brighter trace for the generation's best individual
-            if (step.gen_best_path) {
-                for (let i = 0; i < step.gen_best_path.length - 1; i++) {
-                    const u = step.gen_best_path[i];
-                    const v = step.gen_best_path[i + 1];
+            // Brighter trace for the iteration's best individual / particle
+            const bestPath = step.gen_best_path || step.iter_best_path;
+            if (bestPath) {
+                for (let i = 0; i < bestPath.length - 1; i++) {
+                    const u = bestPath[i];
+                    const v = bestPath[i + 1];
                     const eA = cy.getElementById(`${u}-${v}`);
                     const eB = cy.getElementById(`${v}-${u}`);
                     const e = eA.length ? eA : eB;
-                    if (e.length) e.addClass("gen-best");
+                    if (e.length) e.addClass(bestClass);
                 }
             }
             break;
@@ -238,7 +246,8 @@ function pheromoneColor(t) {
 
 function resetClasses(cy) {
     cy.elements().removeClass(
-        "visited current relaxed source-anim target-anim ant-trail pop-edge gen-best"
+        "visited current relaxed source-anim target-anim " +
+        "ant-trail pop-edge gen-best swarm-particle swarm-best"
     );
     cy.edges().forEach((e) => e.removeStyle());
 }

@@ -5,6 +5,7 @@ import { renderGraph, highlightPath, clearHighlight, getCy } from "./graph-view.
 import { shortestPath, shortestPathTraced } from "./algorithms/dijkstra.js";
 import { shortestPathACO, shortestPathACOTraced } from "./algorithms/aco.js";
 import { shortestPathGA, shortestPathGATraced } from "./algorithms/ga.js";
+import { shortestPathPSO, shortestPathPSOTraced } from "./algorithms/pso.js";
 import * as anim from "./animation.js";
 import * as editor from "./graph-editor.js";
 
@@ -22,6 +23,10 @@ const ALGORITHMS = {
     ga: {
         run:    shortestPathGA,
         traced: shortestPathGATraced,
+    },
+    pso: {
+        run:    shortestPathPSO,
+        traced: shortestPathPSOTraced,
     },
 };
 
@@ -76,6 +81,16 @@ async function init() {
         gaTournament: document.getElementById("ga-tournament"),
         gaElite:      document.getElementById("ga-elite"),
         gaResetBtn:   document.getElementById("ga-reset-btn"),
+
+        // PSO param controls
+        psoParamsSection: document.getElementById("pso-params"),
+        psoNParticles: document.getElementById("pso-n-particles"),
+        psoNIter:      document.getElementById("pso-n-iter"),
+        psoW:          document.getElementById("pso-w"),
+        psoC1:         document.getElementById("pso-c1"),
+        psoC2:         document.getElementById("pso-c2"),
+        psoHeuristic:  document.getElementById("pso-heuristic"),
+        psoResetBtn:   document.getElementById("pso-reset-btn"),
     };
 
     try {
@@ -118,6 +133,7 @@ async function init() {
 
     bindParamSliders(ACO_SLIDERS, els.acoResetBtn, resetACOParams);
     bindParamSliders(GA_SLIDERS,  els.gaResetBtn,  resetGAParams);
+    bindParamSliders(PSO_SLIDERS, els.psoResetBtn, resetPSOParams);
     els.algorithmSelect.addEventListener("change", updateAlgoVisibility);
     updateAlgoVisibility();
 
@@ -234,18 +250,63 @@ function getGAConfig() {
     };
 }
 
+// ---- PSO parameter controls ----
+
+const PSO_DEFAULTS = {
+    n_particles: 30,
+    n_iterations: 50,
+    w: 0.5,
+    c1: 1.5,
+    c2: 1.5,
+    heuristic_weight: 1.0,
+};
+
+const PSO_SLIDERS = [
+    ["psoNParticles", "pso-n-particles-val", 0],
+    ["psoNIter",      "pso-n-iter-val",      0],
+    ["psoW",          "pso-w-val",           2],
+    ["psoC1",         "pso-c1-val",          2],
+    ["psoC2",         "pso-c2-val",          2],
+    ["psoHeuristic",  "pso-heuristic-val",   2],
+];
+
+function resetPSOParams() {
+    els.psoNParticles.value = PSO_DEFAULTS.n_particles;
+    els.psoNIter.value      = PSO_DEFAULTS.n_iterations;
+    els.psoW.value          = PSO_DEFAULTS.w;
+    els.psoC1.value         = PSO_DEFAULTS.c1;
+    els.psoC2.value         = PSO_DEFAULTS.c2;
+    els.psoHeuristic.value  = PSO_DEFAULTS.heuristic_weight;
+    for (const [elKey] of PSO_SLIDERS) {
+        els[elKey].dispatchEvent(new Event("input"));
+    }
+}
+
+function getPSOConfig() {
+    return {
+        n_particles:      parseInt(els.psoNParticles.value, 10),
+        n_iterations:     parseInt(els.psoNIter.value, 10),
+        w:                parseFloat(els.psoW.value),
+        c1:               parseFloat(els.psoC1.value),
+        c2:               parseFloat(els.psoC2.value),
+        heuristic_weight: parseFloat(els.psoHeuristic.value),
+    };
+}
+
 // ---- algorithm-section visibility ----
 
 function updateAlgoVisibility() {
     const algo = els.algorithmSelect.value;
     els.acoParamsSection.hidden = algo !== "aco";
     els.gaParamsSection.hidden  = algo !== "ga";
+    els.psoParamsSection.hidden = algo !== "pso";
 }
 
 /** Resolve the parameter object to pass to an algorithm runner for the given key. */
 function configFor(algoKey) {
     if (algoKey === "aco") return getACOConfig();
     if (algoKey === "ga")  return getGAConfig();
+    if (algoKey === "pso") return getPSOConfig();
     return undefined;
 }
 
@@ -513,6 +574,7 @@ function describeStep(step) {
         case "best_updated":    return `★ new best L=${formatDistance(step.length)} at iter ${step.iteration}`;
         case "iteration_end":   return `iter ${step.iteration} done — best=${formatDistance(step.best_length)}, avg=${formatDistance(step.avg_length)}`;
         case "generation":      return `gen ${step.generation}: best=${formatDistance(step.best_length)}, gen=${formatDistance(step.gen_best_length)}, avg=${formatDistance(step.avg_length)}`;
+        case "swarm_iteration": return `iter ${step.iteration}: best=${formatDistance(step.best_length)}, iter=${formatDistance(step.iter_best_length)}, avg=${formatDistance(step.avg_length)}`;
         default:                return step.type;
     }
 }
@@ -544,6 +606,12 @@ function renderResult(result, algoKey, source, target, elapsedMs, animated) {
             `Параметры:   pop=${c.population_size}, gens=${c.n_generations}, ` +
             `crossover=${c.crossover_rate.toFixed(2)}, mutation=${c.mutation_rate.toFixed(2)}, ` +
             `tournament=${c.tournament_size}, elite=${c.elite_count}\n`;
+    } else if (algoKey === "pso") {
+        const c = getPSOConfig();
+        text +=
+            `Параметры:   ${c.n_particles} частиц × ${c.n_iterations} iter, ` +
+            `w=${c.w.toFixed(2)}, c1=${c.c1.toFixed(2)}, c2=${c.c2.toFixed(2)}, ` +
+            `η×${c.heuristic_weight.toFixed(2)}\n`;
     }
     text +=
         `Длина пути:  ${formatDistance(result.distance)}\n` +

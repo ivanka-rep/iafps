@@ -133,6 +133,22 @@ const STYLE = [
         },
     },
     {
+        selector: ".swarm-particle",
+        style: {
+            "line-color": "#5dade2",
+            "width": 2,
+            "opacity": 0.35,
+        },
+    },
+    {
+        selector: ".swarm-best",
+        style: {
+            "line-color": "#1f618d",
+            "width": 5,
+            "opacity": 1,
+        },
+    },
+    {
         selector: ".relaxed",
         style: {
             "line-color": "#f5b041",

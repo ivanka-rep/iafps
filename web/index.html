@@ -64,7 +64,7 @@
                         <option value="dijkstra">Dijkstra (baseline)</option>
                         <option value="aco">ACO — муравьиный</option>
                         <option value="ga">GA — генетический</option>
-                        <option value="pso" disabled>PSO — скоро</option>
+                        <option value="pso">PSO — рой частиц</option>
                     </select>
                 </label>
                 <div class="button-row">
@@ -205,6 +205,74 @@
 
                 <div class="button-row">
                     <button id="ga-reset-btn" class="small">↺ К дефолтам</button>
+                </div>
+            </section>
+
+            <section id="pso-params" hidden>
+                <h2>Параметры PSO</h2>
+
+                <div class="param-row">
+                    <label for="pso-n-particles" title="Сколько частиц в рое. Больше — лучше охват, но дольше итерация.">
+                        N частиц
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-n-particles" min="5" max="60" step="5" value="30">
+                        <span class="param-value" id="pso-n-particles-val">30</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="pso-n-iter" title="Сколько итераций алгоритма выполнить.">
+                        N итераций
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-n-iter" min="10" max="100" step="10" value="50">
+                        <span class="param-value" id="pso-n-iter-val">50</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="pso-w" title="Инерция: бонус за повторение предыдущего шага частицы. w=0 — без памяти, w большое — частица застревает в траектории.">
+                        w (инерция)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-w" min="0" max="2" step="0.1" value="0.5">
+                        <span class="param-value" id="pso-w-val">0.50</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="pso-c1" title="Когнитивный коэффициент: притяжение к личному лучшему (pbest). Высокое — частицы держатся своих находок.">
+                        c₁ (когнитивный)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-c1" min="0" max="3" step="0.1" value="1.5">
+                        <span class="param-value" id="pso-c1-val">1.50</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="pso-c2" title="Социальный коэффициент: притяжение к глобально лучшему (gbest). Высокое — рой быстро сходится в одну точку.">
+                        c₂ (социальный)
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-c2" min="0" max="3" step="0.1" value="1.5">
+                        <span class="param-value" id="pso-c2-val">1.50</span>
+                    </div>
+                </div>
+
+                <div class="param-row">
+                    <label for="pso-heuristic" title="Множитель эвристики η=1/w. Регулирует, насколько частицы доверяют локальной информации о весах рёбер.">
+                        η-множитель
+                    </label>
+                    <div class="param-control">
+                        <input type="range" id="pso-heuristic" min="0" max="3" step="0.1" value="1.0">
+                        <span class="param-value" id="pso-heuristic-val">1.00</span>
+                    </div>
+                </div>
+
+                <div class="button-row">
+                    <button id="pso-reset-btn" class="small">↺ К дефолтам</button>
                 </div>
             </section>
 
